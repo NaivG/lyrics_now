@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.1
+
+- `NeProvider` now absorbs every cookie from comma-joined `Set-Cookie`
+  response headers. The old `_splitSetCookie` tracked `;` depth without ever
+  decrementing it, so only the first cookie (`MUSIC_A_T`) was stored; every
+  subsequent EAPI request was missing `MUSIC_A`, `__csrf` and `NMTID`, and
+  NetEase search replied `code=400` (`搜索结果空，请稍后重试`), making NE
+  candidates disappear entirely. Commas inside `Expires=Wed, 05 Jan ...` are
+  no longer treated as cookie separators.
+
 ## 0.4.0
 
 - `des_ede.dart` is now a faithful pure-Dart port of LDDC's

@@ -13,6 +13,7 @@ class _StubHttpClient implements LyricsHttpClient {
 
   final List<_StubResponse> responses;
   final List<Uri> calls = <Uri>[];
+  final List<LyricsHttpRequest> requests = <LyricsHttpRequest>[];
   int _cursor = 0;
 
   @override
@@ -44,6 +45,7 @@ class _StubHttpClient implements LyricsHttpClient {
   @override
   Future<LyricsHttpResponse> send(LyricsHttpRequest request) async {
     calls.add(request.effectiveUri);
+    requests.add(request);
     if (_cursor >= responses.length) {
       throw StateError('Out of stubs at ${request.effectiveUri}');
     }
@@ -410,6 +412,41 @@ void main() {
       ),
       throwsUnsupportedError,
     );
+  });
+
+  test('NeProvider sends all cookies from comma-joined Set-Cookie on search', () async {
+    final stub = _StubHttpClient([
+      _StubResponse(
+        200,
+        _eapiBody({
+          'code': 200,
+          'data': {'userId': 99},
+        }),
+        headers: {
+          'set-cookie':
+              'MUSIC_A_T=1; Max-Age=2147483647; Expires=Wed, 05 Jan 2095 12:43:42 GMT; Path=/eapi/clientlog; Domain=.music.163.com,'
+              '__csrf=csrf-token; Max-Age=1296010; Expires=Sat, 02 Jan 2027 09:29:45 GMT; Path=/; Domain=.music.163.com,'
+              'MUSIC_A=music-a-value; Max-Age=15552000; Expires=Wed, 16 Jun 2027 09:29:35 GMT; Path=/; Domain=.music.163.com,'
+              'NMTID=nmtid-value; Max-Age=315360000; Expires=Mon, 15 Dec 2036 09:29:35 GMT; Path=/; Domain=.music.163.com',
+        },
+      ),
+      _StubResponse(
+        200,
+        _eapiBody(_okEnvelope({'resources': const [], 'totalCount': 0})),
+      ),
+    ]);
+    final provider = NeProvider(stub);
+    await provider.search(
+      const SearchQuery(keyword: 'NE', searchType: SearchType.song),
+    );
+
+    expect(stub.requests, hasLength(2));
+    final cookieHeader = stub.requests[1].headers['cookie'] ?? '';
+    expect(cookieHeader, contains('__csrf=csrf-token'));
+    expect(cookieHeader, contains('MUSIC_A=music-a-value'));
+    expect(cookieHeader, contains('NMTID=nmtid-value'));
+    expect(cookieHeader, isNot(contains('Domain=')));
+    expect(cookieHeader, isNot(contains('Expires=')));
   });
 
   test(

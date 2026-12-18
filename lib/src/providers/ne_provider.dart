@@ -667,24 +667,34 @@ class NeProvider extends CloudLyricsProvider {
     return result;
   }
 
+  static final RegExp _cookieNameChar = RegExp(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]");
+
   List<String> _splitSetCookie(String header) {
+    // `package:http` joins multiple Set-Cookie headers with commas, and each
+    // cookie's `Expires=Wed, 05 Jan 2095 ...` also contains a comma. Only a
+    // comma followed by another `name=` cookie pair starts a new cookie;
+    // commas inside attribute values (dates) stay in the current piece.
     final out = <String>[];
     final buf = StringBuffer();
-    var depth = 0;
-    for (final char in header.split('')) {
+    final chars = header.split('');
+    for (var i = 0; i < chars.length; i++) {
+      final char = chars[i];
       if (char == ',') {
-        if (depth == 0) {
-          out.add(buf.toString());
-          buf.clear();
-        } else {
-          buf.write(char);
+        var j = i + 1;
+        while (j < chars.length && chars[j].trim().isEmpty) {
+          j++;
         }
-        continue;
-      }
-      if (char == ';') {
-        depth++;
-        buf.write(char);
-        continue;
+        final nameStart = j;
+        while (j < chars.length && _cookieNameChar.hasMatch(chars[j])) {
+          j++;
+        }
+        final hasName = j > nameStart;
+        final hasEquals = j < chars.length && chars[j] == '=';
+        if (hasName && hasEquals) {
+          out.add(buf.toString().trim());
+          buf.clear();
+          continue;
+        }
       }
       buf.write(char);
     }
