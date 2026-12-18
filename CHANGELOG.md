@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0
+
+- `des_ede.dart` is now a faithful pure-Dart port of LDDC's
+  `tripledes.py` instead of delegating to pointycastle's `DESedeEngine`. QQ
+  Music's cloud QRC ciphertext uses a DES-EDE-EDE variant that differs from
+  standard FIPS 3DES, so the old implementation produced garbage plaintext.
+  Added `tripledesEcbEncrypt` (for round-trip tests/tooling) and regression
+  coverage against a real captured QQ ciphertext block.
+- `QmProvider.search` now uses `DoSearchForQQMusicDesktop` for song and album
+  queries (`DoSearchForQQMusicLite` responses started coming back with
+  `code=2001` and an empty body). Response parsing accepts both `body.song.list`
+  and `body.item_song`, `name` as a fallback for `title`, and `meta` either at
+  the top level or nested under `body`. `getLyrics` no longer requires a
+  non-null album name — an empty album is base64-encoded as before.
+- `PackageHttpClient` stores `Set-Cookie` values per host instead of in a
+  provider-shared jar. An explicit `cookie` header on a request is preserved
+  and is not overwritten by the shared or per-host cookie jar.
+- `LyricFinder.fetchLyrics` tries the provider matching the song's source
+  first, and skips providers that return lyrics without an `orig` track.
+- Updated NetEase fixtures and QQ provider tests for the new request/response
+  shapes; 145 tests passing (1 skipped), `dart analyze` clean.
+
 ## 0.3.1
 
 - Plain line-by-line LRC no longer gets a fabricated `end` equal to the next

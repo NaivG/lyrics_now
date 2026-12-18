@@ -7,9 +7,6 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:lyrics_now/lyrics_now.dart';
-import 'package:pointycastle/api.dart';
-import 'package:pointycastle/block/desede_engine.dart';
-import 'package:pointycastle/block/modes/ecb.dart';
 import 'package:test/test.dart';
 
 class _StubHttpClient implements LyricsHttpClient {
@@ -105,22 +102,24 @@ void main() {
           jsonEncode(
             _okEnvelope({
               'body': {
-                'item_song': [
-                  {
-                    'id': 1,
-                    'mid': 'mid1',
-                    'title': 'S',
-                    'subtitle': '',
-                    'singer': [
-                      {'name': 'A'},
-                    ],
-                    'album': {'name': 'Al'},
-                    'interval': 200,
-                    'language': 0,
-                  },
-                ],
-                'meta': {'sum': 1},
+                'song': {
+                  'list': [
+                    {
+                      'id': 1,
+                      'mid': 'mid1',
+                      'name': 'S',
+                      'subtitle': '',
+                      'singer': [
+                        {'name': 'A'},
+                      ],
+                      'album': {'name': 'Al'},
+                      'interval': 200,
+                      'language': 0,
+                    },
+                  ],
+                },
               },
+              'meta': {'sum': 1},
             }),
           ),
         ),
@@ -135,6 +134,10 @@ void main() {
       expect(results[0].duration, 200 * 1000);
       expect(results[0].language, Language.chinese);
       expect(stub.calls.last.path, '/cgi-bin/musicu.fcg');
+      expect(
+        stub.bodies.last as String,
+        contains('"method":"DoSearchForQQMusicDesktop"'),
+      );
     },
   );
 
@@ -305,7 +308,7 @@ void main() {
 }
 
 List<int> _buildSyntheticCloudQrc() {
-  // Build a synthetic cloud QRC: deflate-encode(QRC XML) → 3DES-ECB-encrypt.
+  // Build a synthetic cloud QRC: deflate-encode(QRC XML) → QQ 3DES-ECB-encrypt.
   final xml =
       '<Lyric_1 LyricType="1" LyricContent="'
       '[ti:Title]\n'
@@ -317,22 +320,7 @@ List<int> _buildSyntheticCloudQrc() {
   while (padded.length % 8 != 0) {
     padded.add(0);
   }
-  return _tripledesEcbEncrypt(padded, qrcCloudKey);
-}
-
-List<int> _tripledesEcbEncrypt(List<int> input, List<int> key) {
-  final cipher = ECBBlockCipher(DESedeEngine())
-    ..init(true, KeyParameter(Uint8List.fromList(key)));
-  final out = Uint8List(input.length);
-  for (var off = 0; off < input.length; off += 8) {
-    cipher.processBlock(
-      Uint8List.fromList(input.sublist(off, off + 8)),
-      0,
-      out,
-      off,
-    );
-  }
-  return out;
+  return tripledesEcbEncrypt(padded, qrcCloudKey);
 }
 
 String _hex(List<int> bytes) =>

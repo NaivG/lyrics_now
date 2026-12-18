@@ -116,6 +116,12 @@ class PackageHttpClient implements LyricsHttpClient {
   /// host → 退避截止时间。
   final Map<String, DateTime> _rateLimitedUntil = {};
 
+  /// host → 从响应 `Set-Cookie` 吸收的 cookies。
+  ///
+  /// 公开的 [cookies] 是调用方显式设置的全局 cookie；从响应里吸收的 cookie
+  /// 只回送给同一 host。
+  final Map<String, Map<String, String>> _hostCookies = {};
+
   @override
   Map<String, String> cookies = <String, String>{};
 
@@ -147,8 +153,8 @@ class PackageHttpClient implements LyricsHttpClient {
 
   @override
   Future<LyricsHttpResponse> send(LyricsHttpRequest request) async {
-    final merged = _mergeHeaders(request.headers);
     final uri = request.effectiveUri;
+    final merged = _mergeHeaders(request.headers, uri);
     _throwIfHostInBackoff(uri);
     try {
       final streamed = await _client
@@ -159,7 +165,7 @@ class PackageHttpClient implements LyricsHttpClient {
           )
           .timeout(_timeout);
       final response = await http.Response.fromStream(streamed);
-      _absorbCookies(response.headers['set-cookie']);
+      _absorbCookies(uri, response.headers['set-cookie']);
       return _wrap(response, uri);
     } on TimeoutException catch (e) {
       throw LyricsTimeoutException(uri: uri, timeout: _timeout, cause: e);
@@ -194,22 +200,33 @@ class PackageHttpClient implements LyricsHttpClient {
   @override
   void close() => _client.close();
 
-  Map<String, String> _mergeHeaders(Map<String, String> headers) {
-    if (cookies.isEmpty && headers.isEmpty) {
-      return const <String, String>{};
+  Map<String, String> _mergeHeaders(
+    Map<String, String> headers,
+    Uri uri,
+  ) {
+    final merged = <String, String>{...headers};
+    // 请求自身带了 Cookie（QQ 的 tmeLoginType、网易云自己的会话等）时优先
+    // 保留它，不能被其它 provider 写入的共享 jar 覆盖。
+    final hasExplicitCookie = headers.keys.any(
+      (key) => key.toLowerCase() == 'cookie',
+    );
+    if (!hasExplicitCookie) {
+      final jar = <String, String>{
+        ...cookies,
+        ...?_hostCookies[uri.host],
+      };
+      if (jar.isNotEmpty) {
+        merged['cookie'] = jar.entries
+            .map((entry) => '${entry.key}=${entry.value}')
+            .join('; ');
+      }
     }
-    final merged = <String, String>{
-      ...headers,
-      if (cookies.isNotEmpty) 'cookie': _cookieHeader(),
-    };
     return merged;
   }
 
-  String _cookieHeader() =>
-      cookies.entries.map((entry) => '${entry.key}=${entry.value}').join('; ');
-
-  void _absorbCookies(String? setCookieHeader) {
+  void _absorbCookies(Uri uri, String? setCookieHeader) {
     if (setCookieHeader == null) return;
+    final jar = _hostCookies.putIfAbsent(uri.host, () => <String, String>{});
     for (final piece in setCookieHeader.split(',')) {
       final pair = piece.split(';').first.trim();
       final equals = pair.indexOf('=');
@@ -217,7 +234,7 @@ class PackageHttpClient implements LyricsHttpClient {
       final name = pair.substring(0, equals).trim();
       final value = pair.substring(equals + 1).trim();
       if (name.isNotEmpty) {
-        cookies[name] = value;
+        jar[name] = value;
       }
     }
   }

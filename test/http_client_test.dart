@@ -52,6 +52,46 @@ void main() {
     expect(client.lastHeaders['cookie'], 'token=abc');
   });
 
+  test('explicit cookie header wins and absorbed cookies stay host-scoped', () async {
+    final seen = <String, String?>{};
+    final client = PackageHttpClient(
+      inner: MockClient((request) async {
+        seen['${request.url.host}${request.url.path}'] =
+            request.headers['cookie'];
+        if (request.url.path == '/login') {
+          return http.Response(
+            '{}',
+            200,
+            headers: {
+              'set-cookie': 'NE=1; path=/;',
+              'content-type': 'application/json',
+            },
+          );
+        }
+        return http.Response('{}', 200);
+      }),
+    );
+    addTearDown(client.close);
+
+    await client.get(Uri.parse('https://ne.example.test/login'));
+    await client.get(
+      Uri.parse('https://ne.example.test/search'),
+      headers: const {'cookie': 'own=2'},
+    );
+    // 同一 host 但未显式带 Cookie 的请求仍能拿到该 host 吸收的 cookie。
+    await client.get(Uri.parse('https://ne.example.test/auto'));
+    await client.get(
+      Uri.parse('https://qq.example.test/search'),
+      headers: const {'cookie': 'tmeLoginType=-1;'},
+    );
+    await client.get(Uri.parse('https://qq.example.test/other'));
+
+    expect(seen['ne.example.test/search'], 'own=2');
+    expect(seen['ne.example.test/auto'], 'NE=1');
+    expect(seen['qq.example.test/search'], 'tmeLoginType=-1;');
+    expect(seen['qq.example.test/other'], isNull);
+  });
+
   test('http2 flag is preserved on the request envelope', () {
     final req = LyricsHttpRequest(
       method: 'GET',

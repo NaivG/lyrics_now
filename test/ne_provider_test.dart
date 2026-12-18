@@ -159,25 +159,24 @@ void main() {
       ),
       _StubResponse(
         200,
-        _eapiBody(
-          _okEnvelope({
-            'result': {
-              'albums': [
-                {
-                  'id': 5,
-                  'name': 'Album Y',
-                  'picUrl': 'https://example.test/y.jpg',
-                  'size': 8,
-                  'publishTime': 1700000000000,
-                  'artists': [
-                    {'name': 'Band'},
-                  ],
-                },
-              ],
-              'albumCount': 1,
-            },
-          }),
-        ),
+        _eapiBody({
+          'code': 200,
+          'result': {
+            'albums': [
+              {
+                'id': 5,
+                'name': 'Album Y',
+                'picUrl': 'https://example.test/y.jpg',
+                'size': 8,
+                'publishTime': 1700000000000,
+                'artists': [
+                  {'name': 'Band'},
+                ],
+              },
+            ],
+            'albumCount': 1,
+          },
+        }),
       ),
     ]);
     final provider = NeProvider(stub);
@@ -205,22 +204,21 @@ void main() {
       ),
       _StubResponse(
         200,
-        _eapiBody(
-          _okEnvelope({
-            'result': {
-              'playlists': [
-                {
-                  'id': 7,
-                  'name': 'Top 50',
-                  'coverImgUrl': 'https://example.test/p.jpg',
-                  'trackCount': 50,
-                  'creator': {'nickname': 'Curator'},
-                },
-              ],
-              'playlistCount': 1,
-            },
-          }),
-        ),
+        _eapiBody({
+          'code': 200,
+          'result': {
+            'playlists': [
+              {
+                'id': 7,
+                'name': 'Top 50',
+                'coverImgUrl': 'https://example.test/p.jpg',
+                'trackCount': 50,
+                'creator': {'nickname': 'Curator'},
+              },
+            ],
+            'playlistCount': 1,
+          },
+        }),
       ),
     ]);
     final provider = NeProvider(stub);
@@ -247,22 +245,21 @@ void main() {
       ),
       _StubResponse(
         200,
-        _eapiBody(
-          _okEnvelope({
-            'songs': [
-              {
-                'id': 1,
-                'name': 'T',
-                'ar': [
-                  {'name': 'A'},
-                ],
-                'al': {'name': 'Al'},
-                'dt': 100,
-                'alia': [],
-              },
-            ],
-          }),
-        ),
+        _eapiBody({
+          'code': 200,
+          'songs': [
+            {
+              'id': 1,
+              'name': 'T',
+              'ar': [
+                {'name': 'A'},
+              ],
+              'al': {'name': 'Al'},
+              'dt': 100,
+              'alia': [],
+            },
+          ],
+        }),
       ),
     ]);
     final provider = NeProvider(stub);
@@ -294,45 +291,43 @@ void main() {
       ),
       _StubResponse(
         200,
-        _eapiBody(
-          _okEnvelope({
-            'playlist': {
-              'trackIds': [
-                {'id': 1},
-                {'id': 2},
-              ],
-            },
-          }),
-        ),
+        _eapiBody({
+          'code': 200,
+          'playlist': {
+            'trackIds': [
+              {'id': 1},
+              {'id': 2},
+            ],
+          },
+        }),
       ),
       _StubResponse(
         200,
-        _eapiBody(
-          _okEnvelope({
-            'songs': [
-              {
-                'id': 1,
-                'name': 'A',
-                'ar': [
-                  {'name': 'X'},
-                ],
-                'al': {'name': 'Al'},
-                'dt': 100,
-                'alia': [],
-              },
-              {
-                'id': 2,
-                'name': 'B',
-                'ar': [
-                  {'name': 'Y'},
-                ],
-                'al': {'name': 'Al'},
-                'dt': 200,
-                'alia': [],
-              },
-            ],
-          }),
-        ),
+        _eapiBody({
+          'code': 200,
+          'songs': [
+            {
+              'id': 1,
+              'name': 'A',
+              'ar': [
+                {'name': 'X'},
+              ],
+              'al': {'name': 'Al'},
+              'dt': 100,
+              'alia': [],
+            },
+            {
+              'id': 2,
+              'name': 'B',
+              'ar': [
+                {'name': 'Y'},
+              ],
+              'al': {'name': 'Al'},
+              'dt': 200,
+              'alia': [],
+            },
+          ],
+        }),
       ),
     ]);
     final provider = NeProvider(stub);
@@ -365,22 +360,21 @@ void main() {
       ),
       _StubResponse(
         200,
-        _eapiBody(
-          _okEnvelope({
-            'lyricUser': {'nickname': 'MainLyric'},
-            'transUser': {'nickname': 'Translator'},
-            'yrc': {
-              'lyric': '[0,1000](0,500,0)Yrc(500,500,0)Track',
-              'version': 1700000000,
-            },
-            'lrc': {
-              'lyric': '[00:00.00]Plain LRC\n[00:01.00]next line',
-              'version': 1700000000,
-            },
-            'tlyric': {'lyric': '[00:00.00]translated\n'},
-            'romalrc': {'lyric': '[00:00.00]romaji'},
-          }),
-        ),
+        _eapiBody({
+          'code': 200,
+          'lyricUser': {'nickname': 'MainLyric'},
+          'transUser': {'nickname': 'Translator'},
+          'yrc': {
+            'lyric': '[0,1000](0,500,0)Yrc(500,500,0)Track',
+            'version': 1700000000,
+          },
+          'lrc': {
+            'lyric': '[00:00.00]Plain LRC\n[00:01.00]next line',
+            'version': 1700000000,
+          },
+          'tlyric': {'lyric': '[00:00.00]translated\n'},
+          'romalrc': {'lyric': '[00:00.00]romaji'},
+        }),
       ),
     ]);
     final provider = NeProvider(stub);

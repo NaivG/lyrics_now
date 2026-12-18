@@ -220,7 +220,12 @@ class LyricFinder {
     required SongInfo song,
     int durationMs = 0,
   }) async {
-    for (final provider in _providers) {
+    // Try the provider the song actually came from first.
+    final ordered = <LyricsProvider>[
+      ..._providers.where((p) => p.source == song.source),
+      ..._providers.where((p) => p.source != song.source),
+    ];
+    for (final provider in ordered) {
       try {
         final isSourceMatch = provider.source == song.source;
         List<LyricInfo> candidates;
@@ -258,7 +263,10 @@ class LyricFinder {
             : candidates.first;
 
         try {
-          return await provider.getLyrics(target);
+          final lyrics = await provider.getLyrics(target);
+          final orig = lyrics[TrackNames.orig];
+          if (orig == null || orig.isEmpty) continue;
+          return lyrics;
         } on Object {
           continue;
         }

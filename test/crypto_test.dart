@@ -99,6 +99,20 @@ void main() {
       expect(() => tripledesEcbDecrypt([1, 2, 3], [0]), throwsArgumentError);
     });
 
+    test('tripledes decrypts a real QQ cloud QRC block (LDDC variant)', () {
+      // First ciphertext block captured from QQ GetPlayLyricInfo (`lyric` hex
+      // prefix e5d94a70c91f7022...). It must decrypt to the zlib header +
+      // deflate start 78 9c 4d 9a 5b af 56 d7, proving this is the QQ/LDDC DES
+      // variant rather than standard FIPS 3DES.
+      final cipher = <int>[0xe5, 0xd9, 0x4a, 0x70, 0xc9, 0x1f, 0x70, 0x22];
+      final plain = tripledesEcbDecrypt(cipher, qrcCloudKey);
+      expect(
+        plain.map((b) => b.toRadixString(16).padLeft(2, '0')).join(),
+        '789c4d9a5baf56d7',
+      );
+      expect(tripledesEcbEncrypt(plain, qrcCloudKey), cipher);
+    });
+
     test('qmc1 XORs against the 128-byte table', () {
       // Compare with a tiny buffer so the indexing rule is exercised.
       final data = Uint8List.fromList(List<int>.generate(8, (i) => i));

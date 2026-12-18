@@ -213,18 +213,28 @@ class QmProvider extends CloudLyricsProvider {
       'page_id': 1,
       'grp': 1,
     };
-    final method = query.searchType == SearchType.album
+    // Song search: `DoSearchForQQMusicLite` started returning request.code=2001
+    // with an empty body, while `DoSearchForQQMusicDesktop` still works. Keep
+    // reading both payload shapes (`body.song.list` / `body.item_song`) so
+    // cached/fixture/Lite-shaped responses keep parsing too.
+    final method =
+        query.searchType == SearchType.song ||
+            query.searchType == SearchType.album
         ? _searchDesktopMethod
         : _searchLiteMethod;
     final data = await _request(method, _searchModule, param);
     final body = (data['body'] as Map?)?.cast<String, dynamic>() ?? const {};
-    final raw = body['item_song'];
+    final songSection = body['song'];
+    final raw = songSection is Map && songSection['list'] is List
+        ? songSection['list'] as List
+        : body['item_song'];
     final list = raw is List ? raw : const <dynamic>[];
     final items = <SongInfo>[
       for (final entry in list.whereType<Map>())
         _parseSongEntry(entry.cast<String, dynamic>()),
     ];
     final total = _resolveTotal(
+      data,
       body,
       items.length,
       startIndexForPage(query.page),
@@ -299,6 +309,7 @@ class QmProvider extends CloudLyricsProvider {
         _parseSonglistEntry(entry.cast<String, dynamic>()),
     ];
     final total = _resolveTotal(
+      data,
       body,
       items.length,
       startIndexForPage(query.page),
@@ -403,19 +414,20 @@ class QmProvider extends CloudLyricsProvider {
   @override
   Future<Lyrics> getLyrics(LyricInfo info) async {
     final song = info.songInfo;
-    if (song.title == null ||
-        song.album == null ||
-        song.id == null ||
-        song.duration == null) {
+    if (song.title == null || song.id == null || song.duration == null) {
       throw const LyricsException(
-        'QM lyrics require title/album/id/duration on the song',
+        'QM lyrics require title/id/duration on the song',
       );
     }
+    // Some Desktop search hits have an empty album name; LDDC only rejects
+    // `album is None`, so an empty base64 album is valid and still returns
+    // lyrics for these tracks.
+    final albumName = song.album ?? '';
     final intervalSec = song.duration! ~/ 1000;
     final artists = (song.artist?.names ?? const <String>[]);
     final singerName = artists.join('/');
     final param = <String, Object?>{
-      'albumName': base64.encode(utf8.encode(song.album!)),
+      'albumName': base64.encode(utf8.encode(albumName)),
       'crypt': 1,
       'ct': 19,
       'cv': 2111,
@@ -481,8 +493,16 @@ class QmProvider extends CloudLyricsProvider {
 
   /// LDDC's heuristic: a full page reveals the real total via `meta.sum`;
   /// otherwise the total is inferred from the current page's reach.
-  int _resolveTotal(Map<String, dynamic> body, int count, int startIndex) {
-    final meta = body['meta'];
+  ///
+  /// Desktop responses put `meta` next to `body`, while Lite-shaped payloads
+  /// (and some fixtures) nest it inside `body`; check both.
+  int _resolveTotal(
+    Map<String, dynamic> data,
+    Map<String, dynamic> body,
+    int count,
+    int startIndex,
+  ) {
+    final meta = body['meta'] is Map ? body['meta'] : data['meta'];
     if (meta is Map && count == 20) {
       final sum = (meta['sum'] as num?)?.toInt();
       if (sum != null) return sum;
@@ -518,7 +538,8 @@ class QmProvider extends CloudLyricsProvider {
       source: source,
       id: entry['id']?.toString(),
       mid: entry['mid']?.toString(),
-      title: entry['title']?.toString(),
+      // Desktop hit entries expose `name`; Lite/fixtures expose `title`.
+      title: (entry['title'] ?? entry['name'])?.toString(),
       subtitle: entry['subtitle']?.toString(),
       artist: singers.isEmpty ? null : Artist(singers),
       album: albumName.isEmpty ? null : albumName,
